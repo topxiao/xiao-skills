@@ -7,6 +7,7 @@ Xiao 团队的 Claude Code Skills 合集。
 | Skill | 说明 |
 |-------|------|
 | [xiao-flow](skills/xiao-flow/) | 自包含的分阶段规格驱动开发与并发编排工作流，内置长期增量规范（Living Specs）、多方案权衡、零占位符 TDD 计划、子代理分波并发、只读双审与新鲜验证归档。 |
+| [xiao-edict](skills/xiao-edict/) | 融合唐代三省六部制分权制衡思想的多代理编排与封驳审查工作流，支持朝议/政事堂/翰林/门下独审四模式、中书五花判事、门下新鲜眼独立封驳、尚书六部挂印 TDD 与跨 Claude Code / Codex / AGY 异构联审。 |
 | [xiao-spec](skills/xiao-spec/) | 纯提示词规格驱动开发工作流，不要求 OpenSpec、Superpowers、Node.js 或自带脚本。 |
 | [cli-creator](skills/cli-creator/) | CLI 项目脚手架生成器，支持 Python (Click) 和 Node (Commander)，可新建项目或追加子命令，生成后强制运行测试。 |
 
@@ -22,6 +23,9 @@ npx skills add topxiao/xiao-skills --global
 # 仅安装 xiao-flow
 npx skills add topxiao/xiao-skills@xiao-flow
 
+# 仅安装 xiao-edict（三省六部制工作流）
+npx skills add topxiao/xiao-skills@xiao-edict
+
 # 仅安装 xiao-spec
 npx skills add topxiao/xiao-skills@xiao-spec
 
@@ -34,6 +38,8 @@ npx skills add topxiao/xiao-skills@cli-creator
 ```bash
 git clone https://github.com/topxiao/xiao-skills.git
 cp -r xiao-skills/skills/xiao-flow ~/.claude/skills/
+# 安装三省六部制工作流（Claude Code / Codex / AGY 通用，也可放入项目 .agents/skills/）
+cp -r xiao-skills/skills/xiao-edict ~/.claude/skills/
 # 安装纯提示词版 xiao-spec
 cp -r xiao-skills/skills/xiao-spec ~/.claude/skills/
 # 安装 CLI 脚手架生成器
@@ -76,6 +82,40 @@ docs/
     specs/<capability>.md               # ADDED / MODIFIED / REMOVED + WHEN/THEN 验收场景
     plan.md                             # 零占位符文件级 TDD 任务、依赖与波次进度
   changes/archive/YYYY-MM-DD-<name>/    # 归档目录
+```
+
+## xiao-edict 工作流
+
+融合唐代**三省六部制**分权制衡精髓的自包含多代理编排与封驳审查工作流，跨 **Claude Code、Codex 与 Antigravity (AGY)** 通用。**制度入骨、行文务实**（不输出古装戏腔寒暄，代码标识符全英文），核心解决单上下文“既当起草员又当裁判员”的橡皮图章问题，同时通过弹性朝制避免小任务空耗 Token。
+
+### 使用
+
+```text
+/xiao-edict <需求描述>                                 # 自动分拣朝议制 / 政事堂 / 翰林直办
+/xiao-edict 政事堂 <中低风险 2-3 任务需求>             # 拟旨+派部同堂过门下封驳，一次御批直达终验
+/xiao-edict 翰林 <单任务低风险微调>                    # 翰林单兵直办，免会审省 Token
+/xiao-edict 封驳 [案卷路径 / PR / 分支差异]            # 门下省+刑部冷眼独审（支持 Claude × Codex × AGY 异构联审）
+/xiao-edict 继续 [edict-name]                          # 证据优先断点续办
+```
+
+### 朝制路径与门下封驳机制
+
+```text
+朝议制 (court)  ：1. 中书五花判事拟旨 + 门下新鲜眼封驳 [御批] → 2. 尚书六部挂印派单 [御批] → 3. 六部分波TDD+双审 → 4. 尚书终验+秘书归档 [御批]
+政事堂 (council)：1. 中书拟旨+派部同堂 + 门下新鲜眼封驳 [御批] ───────────────────────────→ 3. 六部分波TDD+双审 → 4. 尚书终验+秘书归档 [御批]
+翰林制 (hanlin) ：1. 单文件精简条陈+内联任务 [确认] ─────────────────────────────────────→ 3. 内联TDD+冷眼自审 → 4. 尚书终验+秘书归档 [御批]
+独审制 (fengbo) ：门下六维封驳尺 + 刑部安全勘验 → 直接出具《门下封驳勘验疏》（准行 / 附条件准行 / 封还驳回）
+```
+
+### 馆阁与案卷结构
+
+```text
+docs/
+  canon/<domain>.md                     # 弘文馆 · 长期现行典章库（Living Canon）
+  edicts/<edict-name>/                  # 政事堂 · 当前活跃案卷
+    edict.md                            # 中书敕草、五花判事、验收条陈、门下封驳录与状态机（hanlin 内联唯一任务）
+    dispatch.md                         # 尚书省六部挂印符契（court / council 多任务生成；hanlin 免建）
+  edicts/archive/YYYY-MM-DD-<name>/     # 秘书省 · 归档奏折库
 ```
 
 ## xiao-spec
