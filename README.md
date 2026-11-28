@@ -6,7 +6,7 @@ Xiao 团队的 Claude Code Skills 合集。
 
 | Skill | 说明 |
 |-------|------|
-| [xiao-flow](skills/xiao-flow/) | 分阶段开发工作流，编排 OpenSpec + Superpowers，支持状态恢复、Mini 短路径、漂移检测和范围化提交。 |
+| [xiao-flow](skills/xiao-flow/) | 自包含的分阶段规格驱动开发与并发编排工作流，内置长期增量规范（Living Specs）、多方案权衡、零占位符 TDD 计划、子代理分波并发、只读双审与新鲜验证归档。 |
 | [xiao-spec](skills/xiao-spec/) | 纯提示词规格驱动开发工作流，不要求 OpenSpec、Superpowers、Node.js 或自带脚本。 |
 | [cli-creator](skills/cli-creator/) | CLI 项目脚手架生成器，支持 Python (Click) 和 Node (Commander)，可新建项目或追加子命令，生成后强制运行测试。 |
 
@@ -42,53 +42,40 @@ cp -r xiao-skills/skills/cli-creator ~/.claude/skills/
 
 ## xiao-flow 工作流
 
-### 前置依赖
-
-- Node.js
-- [OpenSpec CLI](https://github.com/openspec-dev/openspec)
-- [Superpowers skills](https://github.com/anthropics/skills)
+自包含的纯 Markdown 规格驱动开发与并发编排工作流，**零外部 CLI、零其他 Skill、零自带脚本与隐藏 JSON 依赖**；Git 与宿主子代理工具可用时自动启用分波并发、按需 Worktree 隔离与精确范围提交，不可用时平滑退化为串行执行。
 
 ### 使用
 
-```
+```text
 /xiao-flow <需求描述>
-/xiao-flow 继续 <change-name>
+/xiao-flow mini <单任务低风险需求>
+/xiao-flow 继续 [change-name]
 ```
 
-### 6 个阶段
-
-```
-Stage 1: 需求探索 (brainstorming)
-Stage 2: 规范生成 (openspec-propose)
-Stage 3: 计划拆分 (writing-plans)
-Stage 4: TDD 执行 (subagent-driven-development)
-Stage 5: 验证 (verification-before-completion)
-Stage 6: 归档 (openspec-archive-change)
-```
-
-### 快速模式
-
-- **Fast**（2–3 个低风险 OpenSpec task）：保留完整 Plan 和 SDD，连续执行相邻阶段以减少确认轮次
-- **Mini**（1 个独立低风险 task）：使用 `1 → 2 → 4 → 5 → 6` 短路径，跳过独立 Plan 和实现子代理
-
-状态由 `scripts/state.mjs` 原子更新；planning、plan、verification 三类快照会在恢复和阶段切换时检测工件漂移。
-
-每个 change 的过程与规范文件统一放在 `openspec/changes/<change-name>/`：
+### 阶段路径与模式
 
 ```text
-design.md                 # brainstorming 书面设计与 OpenSpec canonical 设计（同一份文件）
-proposal.md               # OpenSpec 规范源
-specs/                    # OpenSpec 规范源
-tasks.md                  # OpenSpec 规范任务源
-implementation-plan.md    # Standard/Fast 执行计划；Mini 不生成
+Standard：1. 设计与增量规范 [确认] → 2. 实施计划 [确认] → 3. 分波 TDD 与双审 → 4. 新鲜验证与归档 [确认]
+Fast：    1. 设计与增量规范 [确认] → 2. 自动计划 ───────→ 3. 分波 TDD 与双审 → 4. 新鲜验证与归档 [确认]
+Mini：    1. 精简设计与场景 [确认] → 2. 单任务计划 ─────→ 3. 内联 TDD 与双审 → 4. 新鲜验证与归档 [确认]
 ```
 
-Stage 1 先 scaffold change 并按 OpenSpec design instructions 写入 `design.md`；Stage 2 保留该已批准工件并补齐 proposal、specs、tasks。Stage 2 后以 OpenSpec 标准工件为需求和验收依据，执行计划负责文件级步骤与 TDD 进度。
+- **Standard**：跨模块、新功能或高风险变更；包含苏格拉底式边界澄清、2–3 套方案权衡、独立增量规范、分波并发实现与三道核心门禁确认。
+- **Fast**（2–3 个同模块低风险任务）：保留完整增量规范、TDD 计划与分波双审；设计获批后自动生成计划并连续跑至新鲜验证报告。
+- **Mini**（1 个独立低风险任务）：单方案精简设计（无契约变更时场景内联、免建 `specs/`）获批后，主会话串行完成单任务 TDD 与新鲜验证。
 
-### 维护验证
+### 工件与长期规范库
 
-```bash
-node skills/xiao-flow/scripts/validate.mjs
+默认使用 `docs/` 作为规范根（若仓库已存在 `openspec/` 目录则自动沿用 `openspec/`）：
+
+```text
+docs/
+  specs/<capability>.md                 # 长期主规范库（Living Specs，归档时合入增量变更）
+  changes/<change-name>/                # 当前活跃变更（状态直接保存在 design.md frontmatter 与 plan.md 中）
+    design.md                           # 动机、范围、方案权衡与恢复状态
+    specs/<capability>.md               # ADDED / MODIFIED / REMOVED + WHEN/THEN 验收场景
+    plan.md                             # 零占位符文件级 TDD 任务、依赖与波次进度
+  changes/archive/YYYY-MM-DD-<name>/    # 归档目录
 ```
 
 ## xiao-spec

@@ -1,75 +1,69 @@
 ---
 name: xiao-flow
-description: "分阶段开发工作流编排器，协调 OpenSpec 与 Superpowers 完成需求到归档的全流程。用户显式调用 /xiao-flow 或要求按 Xiao 流程开发时激活。"
+description: "自包含的分阶段规格驱动开发与子代理并发编排工作流，内置长期增量规范（Living Specs）、多方案设计权衡、零占位符 TDD 计划、分波并发实现、只读新鲜眼双审与新鲜验证归档。用户显式调用 /xiao-flow，或要求按 Xiao 流程完成需求澄清、规范设计、计划拆分、并发 TDD、验证、恢复或归档时激活。"
 license: MIT
-compatibility: Requires Node.js, Git, OpenSpec CLI, and the mode-specific OpenSpec/Superpowers skills listed below
+compatibility: Requires Markdown file access; Git and host subagent tools are recommended (gracefully degrades when unavailable)
 metadata:
   author: "Xiao"
-  version: "3.4.1"
+  version: "5.0.0"
   generatedBy: "xiao-flow"
 ---
 
-**XiaoFlow** 是 OpenSpec + Superpowers 的阶段编排器。它负责阶段边界、恢复、漂移检测和安全约束，不重新实现被调用 Skill 的专业逻辑。
+# XiaoFlow
 
-> 全局原则中的编排约束优先于被调用 Skill 的默认阶段跳转。仅在恢复、状态冲突或漂移时读取 `references/state-and-recovery.md`；正常新 change 按当前 Stage 文件执行。
+零外部依赖的纯 Markdown 规格驱动开发与并发编排工作流，不依赖外部 CLI、其他 Skill、脚本或 JSON 状态文件。
 
-## 全局原则
+## 全局不变量
 
-- 先读取当前目录及目标文件作用域内的 `CLAUDE.md`、`AGENTS.md` 和项目规则，再进行任何写操作。
-- 状态文件只是恢复线索；通过 `scripts/state.mjs` 原子更新，并用实际文件、OpenSpec 状态和 Git 状态验证。不要手工改写 JSON 绕过合法转换。
-- Stage 6 之前不 commit，包括实现子代理。不要自动 stash、reset、删除 worktree，或覆盖用户修改过的计划。
-- 只处理当前 change 的文件。启动前已存在的未提交修改属于用户，默认不纳入提交。
-- 每个 Stage 达成退出条件后才更新状态，再按当前模式决定是否等待用户确认。
-- 被调用 Skill 完成后必须返回 XiaoFlow，不得自行跳转到下一阶段或触发 commit。XiaoFlow 负责提供完整输入、检查退出条件并决定下一阶段。
-- 不并行分派实现任务；并行只允许用于互不修改文件的只读调查或调试取证。
-- `superpowers:subagent-driven-development` 的 Standard/Fast 进度只记录在 plan 专属 SDD ledger，不修改 Plan Task、Plan 步骤或 `currentTask`；Mini 才使用 `currentTask`。Stage 5 依据 ledger 将完成状态单向投影到 `tasks.md`。
-- `superpowers:verification-before-completion` 只接受本次运行的新鲜命令输出，不用推断或历史结果代替。
+- 写操作前先读取当前目录及目标作用域内的 `CLAUDE.md`、`AGENTS.md` 和项目规则。
+- 未经用户批准不得跳过应有的审批门；归档提交前禁止执行 `git commit`。
+- 真相源正交唯一：`design.md` 存动机、范围、设计决策与阶段状态；`specs/` 存增量需求与 `WHEN/THEN` 场景；`plan.md` 存唯一任务定义、依赖与执行进度。
+- 启动前既有修改（`initial_dirty_paths`）属于用户，不覆盖、不 stash、不 reset、不清理、不擅自纳入提交。
+- 子代理严禁修改 `design.md`、`specs/` 或 `plan.md`；`plan.md` 进度仅由主流程统一更新，杜绝并发写冲突。
+- 测试、评审与验证只接受本轮新鲜命令输出，不用旧日志、推测或 checkbox 代替证据；不写入密钥、Token 或客户数据。
 
-## 前置检查
+## 模式与 4 阶段路径
 
-按顺序执行，任一依赖缺失都在写文件前停止并报告：
+```text
+Standard：1. 设计与增量规范 [确认] → 2. 实施计划 [确认] → 3. 分波 TDD 与双审 → 4. 新鲜验证与归档 [确认]
+Fast：    1. 设计与增量规范 [确认] → 2. 自动计划 ───────→ 3. 分波 TDD 与双审 → 4. 新鲜验证与归档 [确认]
+Mini：    1. 精简设计与场景 [确认] → 2. 单任务计划 ─────→ 3. 内联 TDD 与双审 → 4. 新鲜验证与归档 [确认]
+```
 
-1. 确定 Git 仓库根目录，读取项目规则。
-2. 检查 `node`、`git`、`openspec` CLI。
-3. 初选模式：明确是单个低风险任务时选 `mini`；预计为 2–3 个同模块低风险任务时选 `fast`；其余或风险不明时选 `standard`。Stage 2 按实际 task 数和风险复核；边界模糊或需要升级时再读 `references/guide.md`。
-4. 按模式检查 Skill：
-   - 所有模式：
-     - `openspec-propose`（命令别名可能显示为 `/opsx:propose`）
-     - `superpowers:verification-before-completion`
-     - `openspec-archive-change`
-   - `standard` / `fast` 额外需要：
-     - `superpowers:brainstorming`
-     - `superpowers:writing-plans`
-     - `superpowers:subagent-driven-development`
-   `superpowers:systematic-debugging` 是可选的调试增强；缺失不阻塞正常流程，真正需要调试时改用当前环境可用的系统化诊断方式。
-5. 记录启动时的 `baseCommit`（无初始提交时为 `UNBORN`）和 `initialDirtyPaths`；不得改动或擅自暂存这些既有修改。
-6. 检查 `openspec/`。未初始化时，先查看当前 CLI 的 `openspec init --help`，再询问用户是否按检测到的工具参数初始化；未经确认不执行初始化。
+| 模式 | 适用边界 | 核心差异 |
+|---|---|---|
+| **Standard** | 跨模块、新功能、架构调整或风险不明 | 多方案权衡 + 独立 `specs/` + 分波并发；设计门、计划门、归档门三道把关 |
+| **Fast** | 2–3 个同模块低风险任务 | 保留独立 `specs/` 与分波双审；设计获批后自动生成计划并连跑至验证报告 |
+| **Mini** | 1 个低风险、可独立验证的任务 | 单方案设计（无契约变更时场景内联、免建 `specs/`），主会话串行完成单任务 TDD |
 
-## 状态与恢复
+涉及数据库迁移、认证授权/安全、公开 API、CI/CD、基础设施、生产发布，或无法明确变更文件与验证方式时，强制用 `Standard`。途中任务增多或风险上升时，只允许按 `mini → fast → standard` 单向升级并补齐审批门。
 
-用户确认 change-name 后，Stage 1 先创建 OpenSpec scaffold，再通过 `node <skill-root>/scripts/state.mjs init ... --stage 1 --design <resolvedOutputPath>` 在 `.xiao-flow/<change-name>.json` 创建状态文件。目录只保存每个 change 的本地编排状态，文件名必须与 change-name 完全一致；init 时自动追加 `.gitignore`（覆盖 `.xiao-flow/` 和 `.superpowers/`），不保存密钥、文件内容或完整日志。
+## 前置路由
 
-`superpowers:subagent-driven-development` 在 Stage 4 执行期间会在 `.superpowers/sdd/` 下生成 brief、report、review diff 和 progress 等工作文件。该目录是运行时临时产物，不应纳入版本控制；Stage 6 归档完成后应清理。
+1. 读取项目规则并调查相关源码、测试与配置；若澄清后无需改代码或文档（纯问答），直接给结论结束，不建目录。
+2. 记录当前 Git `HEAD`（`UNBORN` / `UNKNOWN`）与启动前脏文件 `initial_dirty_paths`。
+3. 探测规范根：仓库已有 `openspec/` 时自动沿用 `openspec/`；否则默认用 `docs/`（主规范库 `docs/specs/`，变更目录 `docs/changes/<change-name>/`）。
+4. 提议 kebab-case `change-name`（重名冲突先询问，绝不覆盖）：新建变更加载 Stage 1；`/xiao-flow 继续 [change-name]` 加载恢复规则。
 
-使用 `/xiao-flow 继续 <change-name>` 恢复。优先读取状态文件并验证对应 Stage 的退出条件；状态缺失、过期或冲突时，按 `references/state-and-recovery.md` 的文件证据恢复到最早未完成阶段。不要仅凭 Plan 中是否存在 `[x]` 决定重写计划。
+## 按需加载
 
-## 阶段路由
+每次只读取当前阶段对应的 1 份文件，切换阶段后再读下一份：
 
-每次只读取当前 Stage 文件；切换后再读取下一 Stage：
+| 场景 | 按需读取 |
+|---|---|
+| Stage 1：澄清权衡、`design.md` 与增量规范编写 | `references/stage-1-design-spec.md` |
+| Stage 2：`plan.md` 实施计划或 `Mini` 单任务生成 | `references/stage-2-plan.md` |
+| Stage 3：分波并发 TDD、只读新鲜眼双审、Worktree 隔离 | `references/stage-3-execute.md` |
+| Stage 4：新鲜证据验证门、合入长期 `specs/`、归档与提交 | `references/stage-4-verify-archive.md` |
+| 测试失败调试阻塞、漂移冲突或 `/xiao-flow 继续` 恢复 | `references/debugging-and-recovery.md` |
 
-| 阶段 | 按需读取 | 阶段职责 |
-|------|----------|----------|
-| 1 | `stages/stage-1.md` | 需求与 canonical design |
-| 2 | `stages/stage-2.md` | OpenSpec 工件 |
-| 3 | `stages/stage-3.md` | Standard/Fast 计划；Mini 跳过 |
-| 4 | `stages/stage-4.md` | TDD 实现 |
-| 5 | `stages/stage-5.md` | 验证 |
-| 6 | `stages/stage-6.md` | 归档与可选 commit |
+## 会话节奏示例
 
-## 参考
-
-- 恢复、状态冲突或漂移：`references/state-and-recovery.md`
-- 模式边界不明、升级或跨阶段异常：`references/guide.md`
-- 状态命令：`node <skill-root>/scripts/state.mjs help`；阶段边界优先使用 `checkpoint` 批量命令
-- 维护验证：`node scripts/validate.mjs` 和 `node --test scripts/state.test.mjs`
-- `scripts/` 下的文件是 CLI 工具，通过 `node` 命令执行，不要读取源码来理解其行为。
+```text
+用户：/xiao-flow 为订单导出增加异步任务与权限校验
+助手：调查代码并澄清边界 → 对比 2 套方案并推荐 → 写入 design.md 与 specs/order-export.md，批准设计？
+用户：批准
+助手：写入 4 个零占位符 TDD 任务至 plan.md（含依赖、精确文件与关联 Scenario），批准计划？（Fast/Mini 免此停顿）
+用户：批准
+助手：分波并发实现 + 新鲜眼只读双审 → 全量新鲜验证报告 → 选 1.归档+commit 还是 2.只归档？
+```
